@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'register_screen.dart';
 import 'forgot_password_screen.dart';
 import '../main_screen.dart';
+import 'auth_controller.dart'; // Import controller-nya
 
 class LoginScreen extends StatefulWidget {
   const LoginScreen({super.key});
@@ -11,6 +12,70 @@ class LoginScreen extends StatefulWidget {
 }
 
 class _LoginScreenState extends State<LoginScreen> {
+  // Controller untuk form input
+  final TextEditingController _emailController = TextEditingController();
+  final TextEditingController _passwordController = TextEditingController();
+
+  final AuthController _authController = AuthController();
+  bool _isLoading = false;
+
+  void _handleLogin() async {
+    final email = _emailController.text.trim();
+    final password = _passwordController.text.trim();
+
+    if (email.isEmpty || password.isEmpty) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('Email dan Password tidak boleh kosong!')),
+      );
+      return;
+    }
+
+    setState(() {
+      _isLoading = true;
+    });
+
+    // Panggil fungsi login di AuthController
+    final result = await _authController.login(email, password);
+
+    setState(() {
+      _isLoading = false;
+    });
+
+    if (result['success'] == true) {
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text(result['message'] ?? 'Login berhasil!')),
+      );
+
+      // --- TAMBAHKAN KODE INI UNTUK MENGECEK ---
+      final cekToken = await _authController.getToken();
+      print("=== BUKTI TOKEN DI FLUTTER: $cekToken ===");
+      // -----------------------------------------
+
+      Navigator.pushAndRemoveUntil(
+        context,
+        MaterialPageRoute(builder: (context) => const MainScreen()),
+        (route) => false,
+      );
+    } else {
+      // Tampilkan notifikasi error dari backend
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text(result['message'] ?? 'Email atau password salah'),
+          backgroundColor: Colors.red,
+        ),
+      );
+    }
+  }
+
+  @override
+  void dispose() {
+    _emailController.dispose();
+    _passwordController.dispose();
+    super.dispose();
+  }
+
   @override
   Widget build(BuildContext context) {
     return Scaffold(
@@ -25,7 +90,6 @@ class _LoginScreenState extends State<LoginScreen> {
               child: Stack(
                 clipBehavior: Clip.none,
                 children: [
-                  // BACKGROUND COKLAT/KREM
                   Positioned(
                     top: 0,
                     left: 0,
@@ -47,19 +111,15 @@ class _LoginScreenState extends State<LoginScreen> {
                       ),
                     ),
                   ),
-
-                  // GAMBAR KAKI
                   Positioned(
                     right: 0,
                     bottom: 10,
                     height: MediaQuery.of(context).size.height * 0.43,
                     child: Image.asset(
-                      'assets/images/kaki-1.png', // Ganti dengan asetmu
+                      'assets/images/kaki-1.png',
                       fit: BoxFit.contain,
                     ),
                   ),
-
-                  // TOMBOL KEMBALI
                   Positioned(
                     top: 25,
                     left: 20,
@@ -92,12 +152,12 @@ class _LoginScreenState extends State<LoginScreen> {
               ),
             ),
 
-            // 2. FORM SECTION (TRANSPARAN)
+            // 2. FORM SECTION
             Transform.translate(
               offset: const Offset(0, -30),
               child: Container(
                 padding: const EdgeInsets.symmetric(horizontal: 25),
-                color: Colors.transparent, // Background transparan
+                color: Colors.transparent,
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
@@ -122,6 +182,7 @@ class _LoginScreenState extends State<LoginScreen> {
 
                     // INPUT EMAIL
                     _buildInputField(
+                      controller: _emailController,
                       icon: Icons.email_outlined,
                       label: "Email Address",
                       hint: "example@gmail.com",
@@ -131,6 +192,7 @@ class _LoginScreenState extends State<LoginScreen> {
 
                     // INPUT PASSWORD
                     _buildInputField(
+                      controller: _passwordController,
                       icon: Icons.lock_outline,
                       label: "Password",
                       hint: "Password",
@@ -169,29 +231,31 @@ class _LoginScreenState extends State<LoginScreen> {
                         width: double.infinity,
                         height: 55,
                         child: ElevatedButton(
-                          onPressed: () {
-                            Navigator.pushReplacement(
-                              context,
-                              MaterialPageRoute(
-                                builder: (context) => const MainScreen(),
-                              ), // Panggil Wrapper-nya
-                            );
-                          },
+                          onPressed: _isLoading ? null : _handleLogin,
                           style: ElevatedButton.styleFrom(
                             backgroundColor: Colors.black,
                             shape: RoundedRectangleBorder(
                               borderRadius: BorderRadius.circular(12),
                             ),
                           ),
-                          child: const Text(
-                            "Sign In",
-                            style: TextStyle(
-                              color: Colors.white,
-                              fontSize: 16,
-                              fontWeight: FontWeight.w400,
-                              fontFamily: 'Jost',
-                            ),
-                          ),
+                          child: _isLoading
+                              ? const SizedBox(
+                                  width: 24,
+                                  height: 24,
+                                  child: CircularProgressIndicator(
+                                    color: Colors.white,
+                                    strokeWidth: 2,
+                                  ),
+                                )
+                              : const Text(
+                                  "Sign In",
+                                  style: TextStyle(
+                                    color: Colors.white,
+                                    fontSize: 16,
+                                    fontWeight: FontWeight.w400,
+                                    fontFamily: 'Jost',
+                                  ),
+                                ),
                         ),
                       ),
                     ),
@@ -242,8 +306,6 @@ class _LoginScreenState extends State<LoginScreen> {
     );
   }
 
-  // --- WIDGET HELPERS (SUPAYA TIDAK ERROR) ---
-
   Widget _buildWatermarkText(
     String text, {
     double? top,
@@ -273,11 +335,12 @@ class _LoginScreenState extends State<LoginScreen> {
   }
 
   Widget _buildInputField({
+    required TextEditingController controller,
     required IconData icon,
     required String label,
     required String hint,
     bool isPassword = false,
-    required Color backgroundColor, // Sekarang parameter ini WAJIB ada
+    required Color backgroundColor,
   }) {
     return Container(
       decoration: BoxDecoration(
@@ -294,6 +357,7 @@ class _LoginScreenState extends State<LoginScreen> {
           Container(width: 1, height: 40, color: Colors.grey.shade300),
           Expanded(
             child: TextField(
+              controller: controller,
               obscureText: isPassword,
               decoration: InputDecoration(
                 contentPadding: const EdgeInsets.symmetric(horizontal: 15),

@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'login_screen.dart';
+import 'auth_controller.dart'; // Import controller-nya
 
 class RegisterScreen extends StatefulWidget {
   const RegisterScreen({super.key});
@@ -11,6 +12,71 @@ class RegisterScreen extends StatefulWidget {
 class _RegisterScreenState extends State<RegisterScreen> {
   bool _isAgreed = false;
 
+  // Tambahkan controller untuk menangkap teks input form
+  final TextEditingController _nameController = TextEditingController();
+  final TextEditingController _emailController = TextEditingController();
+  final TextEditingController _passwordController = TextEditingController();
+
+  final AuthController _authController = AuthController();
+  bool _isLoading = false;
+
+  void _handleRegister() async {
+    final name = _nameController.text.trim();
+    final email = _emailController.text.trim();
+    final password = _passwordController.text.trim();
+
+    if (name.isEmpty || email.isEmpty || password.isEmpty) {
+      ScaffoldMessenger.of(
+        context,
+      ).showSnackBar(const SnackBar(content: Text('Semua field wajib diisi!')));
+      return;
+    }
+
+    if (!_isAgreed) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(
+          content: Text('Anda harus menyetujui Terms & Privacy dahulu!'),
+        ),
+      );
+      return;
+    }
+
+    setState(() {
+      _isLoading = true;
+    });
+
+    // Panggil fungsi register di AuthController
+    final result = await _authController.register(name, email, password);
+
+    setState(() {
+      _isLoading = false;
+    });
+
+    if (result['success']) {
+      ScaffoldMessenger.of(
+        context,
+      ).showSnackBar(SnackBar(content: Text(result['message'])));
+
+      // Jika berhasil register, arahkan balik ke halaman login agar user bisa masuk
+      Navigator.pushReplacement(
+        context,
+        MaterialPageRoute(builder: (context) => const LoginScreen()),
+      );
+    } else {
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text(result['message']), backgroundColor: Colors.red),
+      );
+    }
+  }
+
+  @override
+  void dispose() {
+    _nameController.dispose();
+    _emailController.dispose();
+    _passwordController.dispose();
+    super.dispose();
+  }
+
   @override
   Widget build(BuildContext context) {
     return Scaffold(
@@ -18,20 +84,18 @@ class _RegisterScreenState extends State<RegisterScreen> {
       body: SingleChildScrollView(
         child: Column(
           children: [
-            // 1. HEADER AREA (SAMA DENGAN LOGIN)
-            // 1. HEADER AREA (IDENTIK DENGAN LOGIN PAGE)
+            // 1. HEADER AREA
             SizedBox(
               height: MediaQuery.of(context).size.height * 0.42,
               width: double.infinity,
               child: Stack(
                 clipBehavior: Clip.none,
                 children: [
-                  // BACKGROUND COKLAT/KREM
                   Positioned(
                     top: 0,
                     left: 0,
                     right: 0,
-                    bottom: 84, // Disamakan dengan login page
+                    bottom: 84,
                     child: ClipRRect(
                       borderRadius: const BorderRadius.only(
                         bottomLeft: Radius.circular(50),
@@ -48,19 +112,15 @@ class _RegisterScreenState extends State<RegisterScreen> {
                       ),
                     ),
                   ),
-
-                  // GAMBAR KAKI
                   Positioned(
                     right: 0,
-                    bottom: 10, // Disamakan dengan login page
+                    bottom: 10,
                     height: MediaQuery.of(context).size.height * 0.43,
                     child: Image.asset(
-                      'assets/images/kaki-3.png', // Aset gambar register kamu
+                      'assets/images/kaki-3.png',
                       fit: BoxFit.contain,
                     ),
                   ),
-
-                  // TOMBOL KEMBALI (IDENTIK DENGAN LOGIN PAGE)
                   Positioned(
                     top: 25,
                     left: 20,
@@ -122,6 +182,7 @@ class _RegisterScreenState extends State<RegisterScreen> {
 
                     // INPUT NAME
                     _buildInputField(
+                      controller: _nameController,
                       icon: Icons.person_outline,
                       label: "Name",
                       hint: "Amelia",
@@ -130,6 +191,7 @@ class _RegisterScreenState extends State<RegisterScreen> {
 
                     // INPUT EMAIL
                     _buildInputField(
+                      controller: _emailController,
                       icon: Icons.email_outlined,
                       label: "Email Address",
                       hint: "example@gmail.com",
@@ -138,6 +200,7 @@ class _RegisterScreenState extends State<RegisterScreen> {
 
                     // INPUT PASSWORD
                     _buildInputField(
+                      controller: _passwordController,
                       icon: Icons.lock_outline,
                       label: "Password",
                       hint: "Password",
@@ -163,34 +226,36 @@ class _RegisterScreenState extends State<RegisterScreen> {
                     ),
                     const SizedBox(height: 20),
 
-                    // BUTTON SIGN UP
+                    // BUTTON SIGN UP (LOGIC API & LOADING)
                     SizedBox(
                       width: double.infinity,
                       height: 55,
                       child: ElevatedButton(
-                        onPressed: () {
-                          Navigator.push(
-                            context,
-                            MaterialPageRoute(
-                              builder: (context) => const LoginScreen(),
-                            ),
-                          );
-                        },
+                        onPressed: _isLoading ? null : _handleRegister,
                         style: ElevatedButton.styleFrom(
                           backgroundColor: Colors.black,
                           shape: RoundedRectangleBorder(
                             borderRadius: BorderRadius.circular(12),
                           ),
                         ),
-                        child: const Text(
-                          "Sign Up",
-                          style: TextStyle(
-                            color: Colors.white,
-                            fontSize: 16,
-                            fontWeight: FontWeight.w400,
-                            fontFamily: 'Jost',
-                          ),
-                        ),
+                        child: _isLoading
+                            ? const SizedBox(
+                                width: 24,
+                                height: 24,
+                                child: CircularProgressIndicator(
+                                  color: Colors.white,
+                                  strokeWidth: 2,
+                                ),
+                              )
+                            : const Text(
+                                "Sign Up",
+                                style: TextStyle(
+                                  color: Colors.white,
+                                  fontSize: 16,
+                                  fontWeight: FontWeight.w400,
+                                  fontFamily: 'Jost',
+                                ),
+                              ),
                       ),
                     ),
 
@@ -240,8 +305,6 @@ class _RegisterScreenState extends State<RegisterScreen> {
     );
   }
 
-  // --- REUSABLE WIDGETS ---
-
   Widget _buildWatermarkText(
     String text, {
     double? top,
@@ -270,7 +333,9 @@ class _RegisterScreenState extends State<RegisterScreen> {
     );
   }
 
+  // DIUBAH: Menambahkan parameter TextEditingController
   Widget _buildInputField({
+    required TextEditingController controller,
     required IconData icon,
     required String label,
     required String hint,
@@ -291,6 +356,7 @@ class _RegisterScreenState extends State<RegisterScreen> {
           Container(width: 1, height: 40, color: Colors.grey.shade300),
           Expanded(
             child: TextField(
+              controller: controller, // Pasangkan controller di sini
               obscureText: isPassword,
               decoration: InputDecoration(
                 contentPadding: const EdgeInsets.symmetric(horizontal: 15),
