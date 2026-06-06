@@ -2,13 +2,39 @@ import 'dart:ui';
 import 'package:flutter/material.dart';
 import 'package:footflare/main.dart';
 import 'package:footflare/presentation/auth/splash_screen.dart';
-
-// --- Import Halaman MainScreen untuk navigasi ---
-// Pastikan path ini sesuai dengan lokasi file MainScreen kamu
 import 'package:footflare/presentation/main_screen.dart';
+import '../../../../data/services/auth_service.dart'; // Sesuaikan dengan path letak file AuthService kamu
 
 class SideDrawer extends StatelessWidget {
   const SideDrawer({super.key});
+
+  // Memanggil fungsi helper penanganan logout di luar build widget
+  void _handleLogout(BuildContext context) async {
+    // 1. Tampilkan dialog loading
+    showDialog(
+      context: context,
+      barrierDismissible: false,
+      builder: (context) =>
+          const Center(child: CircularProgressIndicator(color: Colors.white)),
+    );
+
+    AuthService authService = AuthService();
+    await authService
+        .logout(); // Kita jalankan logout (pasti mengembalikan true karena sudah kita amankan)
+
+    // 2. Tutup dialog loading terlebih dahulu
+    if (context.mounted) {
+      Navigator.of(context, rootNavigator: true).pop();
+    }
+
+    // 3. NAVIGASI BARU: Paksa restart tumpukan halaman langsung ke SplashScreen
+    if (context.mounted) {
+      Navigator.pushReplacement(
+        context,
+        MaterialPageRoute(builder: (context) => const SplashScreen()),
+      );
+    }
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -32,10 +58,8 @@ class SideDrawer extends StatelessWidget {
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    // Header Profil (Bisa diklik untuk ke profil)
                     InkWell(
-                      onTap: () =>
-                          _navigateToPage(context, 4), // Index 4 adalah Profil
+                      onTap: () => _navigateToPage(context, 4),
                       child: _buildProfileHeader(context, isDark),
                     ),
                     Divider(
@@ -132,23 +156,15 @@ class SideDrawer extends StatelessWidget {
     );
   }
 
-  // Fungsi helper untuk navigasi agar Nav Bar tetap ada
   void _navigateToPage(BuildContext context, int index) {
-    Navigator.pop(context); // Tutup drawer
+    Navigator.pop(context); // Tutup drawer mendadak
 
-    // 1. CEK JIKA INDEX ADALAH LOGOUT (-1)
     if (index == -1) {
-      Navigator.pushAndRemoveUntil(
-        context,
-        MaterialPageRoute(
-          builder: (context) => const SplashScreen(),
-        ), // Kembali ke awal
-        (route) => false, // Hapus semua riwayat halaman
-      );
+      // Eksekusi fungsi logout asinkronus yang baru kita buat di atas
+      _handleLogout(context);
       return;
     }
 
-    // 2. LOGIKA NAVIGASI BIASA KE HALAMAN LAIN
     Navigator.pushAndRemoveUntil(
       context,
       MaterialPageRoute(builder: (context) => MainScreen(initialIndex: index)),
@@ -183,7 +199,6 @@ class SideDrawer extends StatelessWidget {
                         color: Theme.of(context).colorScheme.onSurface,
                       ),
                     ),
-                    // Tombol Dark Mode
                     ValueListenableBuilder<ThemeMode>(
                       valueListenable: themeNotifier,
                       builder: (context, currentMode, child) {
