@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import '../order/cart_screen.dart';
 import '../main_screen.dart'; // PASTIKAN IMPORT INI ADA
+import 'package:footflare/data/services/cart_service.dart';
 
 class ProductDetailPage extends StatefulWidget {
   final Map<String, dynamic> product;
@@ -226,18 +227,56 @@ class _ProductDetailPageState extends State<ProductDetailPage> {
 
                   // ADD TO CART
                   GestureDetector(
-                    onTap: () {
+                    onTap: () async {
+                    final result = await CartService().addToCart(
+                      productId: widget.product['id'],
+                      size: _sizes[_selectedSizeIndex],
+                      quantity: 1,
+                    );
+
+                    if (result['success']) {
+                      ScaffoldMessenger.of(context).showSnackBar(
+                        SnackBar(
+                          content: const Center(
+                            child: Text(
+                              'Product successfully added to cart',
+                              textAlign: TextAlign.center,
+                            ),
+                          ),
+                          backgroundColor: Colors.green,
+                          behavior: SnackBarBehavior.floating,
+                          margin: const EdgeInsets.only(
+                            left: 40,
+                            right: 40,
+                            bottom: 100,
+                          ),
+                          shape: RoundedRectangleBorder(
+                            borderRadius: BorderRadius.circular(12),
+                          ),
+                          duration: const Duration(seconds: 3),
+                        ),
+                      );
+
                       Navigator.pushAndRemoveUntil(
                         context,
                         MaterialPageRoute(
                           builder: (context) => const MainScreen(
-                            initialIndex:
-                                2, // Sesuaikan index Tab Cart kamu (biasanya 2 atau 3)
+                            initialIndex: 2,
                           ),
                         ),
                         (route) => false,
                       );
-                    },
+                    } else {
+                      ScaffoldMessenger.of(context).showSnackBar(
+                        SnackBar(
+                          content: Text(
+                            result['message'] ?? 'Failed to add product to cart',
+                          ),
+                        ),
+                      );
+                    }
+                  },
+
                     child: Container(
                       height: 42,
                       padding: const EdgeInsets.symmetric(horizontal: 20),

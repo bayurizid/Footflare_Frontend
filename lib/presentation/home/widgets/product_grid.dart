@@ -74,17 +74,24 @@ class _ProductGridState extends State<ProductGrid> {
 
             // Membuat mapping data lokal tiruan agar tidak merusak halaman detail produkmu yang lama
             final Map<String, dynamic> compatibilityProduct = {
+              'id': product['id'],
               'name': product['name'] ?? 'No Name',
+
+              // Tetap String untuk UI
               'price': 'Rp ${product['price']}',
+
+              // Simpan nilai asli untuk kebutuhan lain
+              'price_raw': product['price'],
+
               'isFavorite': false,
-              // Jika link gambar dari server berisi asset lokal, kita tampilkan Image.asset nanti
-              'image': product['image_url'] ?? 'assets/images/kaki-1.png',
-              'discount':
-                  product['brand'] ??
-                  '', // Sementara memanfaatkan kolom brand sebagai tag pengganti discount
+
+              // Sesuaikan dengan kolom database
+              'image': product['thumbnail_url'] ?? 'assets/images/kaki-1.png',
+
+              'discount': '${product['discount_percentage'] ?? 0}%',
+
               'description': product['description'] ?? '',
             };
-
             return GestureDetector(
               onTap: () {
                 Navigator.push(

@@ -3,6 +3,7 @@ import 'track_order_screen.dart';
 import 'write_review_screen.dart';
 import 'package:footflare/presentation/main_screen.dart';
 import 'package:footflare/presentation/product_detail/product_detail_page.dart';
+import 'package:footflare/data/services/order_service.dart';
 
 class MyOrderScreen extends StatefulWidget {
   const MyOrderScreen({super.key});
@@ -165,65 +166,64 @@ class _MyOrderScreenState extends State<MyOrderScreen> {
   }
 }
 
-class OrderList extends StatelessWidget {
+class OrderList extends StatefulWidget {
   final bool isOngoing;
+
   const OrderList({super.key, required this.isOngoing});
+
+  @override
+  State<OrderList> createState() => _OrderListState();
+}
+
+class _OrderListState extends State<OrderList> {
+  final OrderService _orderService = OrderService();
+
+  late Future<List<dynamic>> _futureOrders;
+
+  @override
+  void initState() {
+    super.initState();
+    _futureOrders = _orderService.getOrders();
+  }
 
   @override
   Widget build(BuildContext context) {
     final isDark = Theme.of(context).brightness == Brightness.dark;
 
-    final List<Map<String, String>> dummyOrders = [
-      {
-        "name": "Echo Vibe Urban Runners",
-        "price": "179",
-        "image": "assets/images/pic6.png",
-      },
-      {
-        "name": "Swift Glide Sprinter Soles",
-        "price": "199",
-        "image": "assets/images/pic2.png",
-      },
-      {
-        "name": "Zen Dash Active Flex Shoes",
-        "price": "299",
-        "image": "assets/images/pic3.png",
-      },
-    ];
+    return FutureBuilder<List<dynamic>>(
+      future: _futureOrders,
+      builder: (context, snapshot) {
+        if (snapshot.connectionState == ConnectionState.waiting) {
+          return const Center(child: CircularProgressIndicator());
+        }
 
-    return ListView.separated(
-      padding: const EdgeInsets.all(16),
-      itemCount: dummyOrders.length,
-      separatorBuilder: (context, index) => Divider(
-        height: 40,
-        thickness: 2,
-        color: isDark
-            ? Colors.grey.shade800
-            : const Color.fromARGB(255, 223, 223, 223),
-      ),
-      itemBuilder: (context, index) {
-        final item = dummyOrders[index];
-        return Row(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            MouseRegion(
-              cursor: SystemMouseCursors.click,
-              child: GestureDetector(
-                onTap: () {
-                  Navigator.push(
-                    context,
-                    MaterialPageRoute(
-                      builder: (context) => ProductDetailPage(
-                        product: {
-                          "name": item['name'],
-                          "price": "\$${item['price']}",
-                          "image": item['image'],
-                        },
-                      ),
-                    ),
-                  );
-                },
-                child: Container(
+        if (snapshot.hasError) {
+          return Center(child: Text('Error: ${snapshot.error}'));
+        }
+
+        if (!snapshot.hasData || snapshot.data!.isEmpty) {
+          return const Center(child: Text('Belum ada pesanan'));
+        }
+
+        final orders = snapshot.data!;
+
+        return ListView.separated(
+          padding: const EdgeInsets.all(16),
+          itemCount: orders.length,
+          separatorBuilder: (context, index) => Divider(
+            height: 40,
+            thickness: 2,
+            color: isDark
+                ? Colors.grey.shade800
+                : const Color.fromARGB(255, 223, 223, 223),
+          ),
+          itemBuilder: (context, index) {
+            final item = orders[index];
+
+            return Row(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Container(
                   width: 100,
                   height: 100,
                   decoration: BoxDecoration(
@@ -232,89 +232,107 @@ class OrderList extends StatelessWidget {
                         : const Color(0xFFF3F3F3),
                     borderRadius: BorderRadius.circular(12),
                   ),
-                  child: ClipRRect(
-                    borderRadius: BorderRadius.circular(12),
-                    child: Image.asset(
-                      item['image']!,
-                      fit: BoxFit.cover,
-                      errorBuilder: (context, error, stackTrace) {
-                        return const Icon(
-                          Icons.broken_image,
-                          color: Colors.grey,
-                        );
-                      },
-                    ),
+                  child: const Icon(
+                    Icons.shopping_bag,
+                    size: 40,
+                    color: Colors.grey,
                   ),
                 ),
-              ),
-            ),
-            const SizedBox(width: 16),
 
-            Expanded(
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Text(
-                    item['name']!,
-                    style: TextStyle(
-                      fontFamily: 'Jost',
-                      fontWeight: FontWeight.w500,
-                      fontSize: 15,
-                      color: isDark ? Colors.white : Colors.black,
-                    ),
-                  ),
-                  const SizedBox(height: 4),
-                  Row(
+                const SizedBox(width: 16),
+
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
                       Text(
-                        "\$${item['price']}",
+                        item['name'] ?? '-',
                         style: TextStyle(
-                          fontWeight: FontWeight.bold,
-                          fontSize: 16,
+                          fontFamily: 'Jost',
+                          fontWeight: FontWeight.w500,
+                          fontSize: 15,
                           color: isDark ? Colors.white : Colors.black,
                         ),
                       ),
-                      const SizedBox(width: 8),
-                      const Text(
-                        "FREE Delivery",
-                        style: TextStyle(
-                          color: Colors.green,
+
+                      const SizedBox(height: 4),
+
+                      Row(
+                        children: [
+                          Text(
+                            "\$${item['price']}",
+                            style: TextStyle(
+                              fontWeight: FontWeight.bold,
+                              fontSize: 16,
+                              color: isDark ? Colors.white : Colors.black,
+                            ),
+                          ),
+
+                          const SizedBox(width: 8),
+
+                          const Text(
+                            "FREE Delivery",
+                            style: TextStyle(
+                              color: Colors.green,
+                              fontSize: 12,
+                              fontWeight: FontWeight.w500,
+                            ),
+                          ),
+                        ],
+                      ),
+
+                      const SizedBox(height: 4),
+
+                      Text(
+                        "Size: ${item['size']}",
+                        style: const TextStyle(
+                          color: Colors.grey,
                           fontSize: 12,
-                          fontWeight: FontWeight.w500,
                         ),
                       ),
-                    ],
-                  ),
-                  const Text(
-                    "40% Off",
-                    style: TextStyle(color: Colors.red, fontSize: 12),
-                  ),
-                  const SizedBox(height: 8),
 
-                  Align(
-                    alignment: Alignment.centerRight,
-                    child: ElevatedButton(
-                      onPressed: () {
-                        if (isOngoing) {
-                          Navigator.push(
-                            context,
-                            MaterialPageRoute(
-                              builder: (context) =>
-                                  TrackOrderScreen(item: item),
-                            ),
-                          );
-                        } else {
-                          Navigator.push(
-                            context,
-                            MaterialPageRoute(
-                              builder: (context) =>
-                                  WriteReviewScreen(item: item),
-                            ),
-                          );
-                        }
-                      },
-                      style:
-                          ElevatedButton.styleFrom(
+                      Text(
+                        "Qty: ${item['quantity']}",
+                        style: const TextStyle(
+                          color: Colors.grey,
+                          fontSize: 12,
+                        ),
+                      ),
+
+                      Text(
+                        item['status'] ?? '',
+                        style: const TextStyle(
+                          color: Colors.orange,
+                          fontSize: 12,
+                          fontWeight: FontWeight.w600,
+                        ),
+                      ),
+
+                      const SizedBox(height: 8),
+
+                      Align(
+                        alignment: Alignment.centerRight,
+                        child: ElevatedButton(
+                          onPressed: () {
+                            if (widget.isOngoing) {
+                              Navigator.push(
+                                context,
+                                MaterialPageRoute(
+                                  builder: (context) =>
+                                      TrackOrderScreen(item: item),
+                                ),
+                              );
+                            } else {
+                              Navigator.push(
+                                context,
+                                MaterialPageRoute(
+                                  builder: (context) =>
+                                      WriteReviewScreen(item: item),
+                                ),
+                              );
+                            }
+                          },
+                          style: ElevatedButton.styleFrom(
                             backgroundColor: isDark
                                 ? const Color(0xFF2A2D3A)
                                 : const Color(0xFFF3F3F3),
@@ -325,24 +343,18 @@ class OrderList extends StatelessWidget {
                             shape: RoundedRectangleBorder(
                               borderRadius: BorderRadius.circular(8),
                             ),
-                          ).copyWith(
-                            overlayColor:
-                                WidgetStateProperty.resolveWith<Color?>(
-                                  (states) =>
-                                      states.contains(WidgetState.hovered)
-                                      ? (isDark
-                                            ? Colors.white.withOpacity(0.1)
-                                            : Colors.black.withOpacity(0.05))
-                                      : null,
-                                ),
                           ),
-                      child: Text(isOngoing ? "Track Order" : "Write Review"),
-                    ),
+                          child: Text(
+                            widget.isOngoing ? "Track Order" : "Write Review",
+                          ),
+                        ),
+                      ),
+                    ],
                   ),
-                ],
-              ),
-            ),
-          ],
+                ),
+              ],
+            );
+          },
         );
       },
     );

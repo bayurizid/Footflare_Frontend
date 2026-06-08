@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'address_list_screen.dart';
 import 'payment_screen.dart';
 import 'my_order_screen.dart';
+import 'package:footflare/data/services/order_service.dart';
 
 class CheckoutScreen extends StatelessWidget {
   final List<Map<String, dynamic>> items;
@@ -288,7 +289,12 @@ class CheckoutScreen extends StatelessWidget {
     return MouseRegion(
       cursor: SystemMouseCursors.click,
       child: ElevatedButton(
-        onPressed: () {
+        onPressed: () async {
+        final result = await OrderService().checkout(
+          paymentMethod: 'COD',
+        );
+
+        if (result['success']) {
           Navigator.pushReplacement(
             context,
             PageRouteBuilder(
@@ -298,7 +304,17 @@ class CheckoutScreen extends StatelessWidget {
               reverseTransitionDuration: Duration.zero,
             ),
           );
-        },
+        } else {
+          ScaffoldMessenger.of(context).showSnackBar(
+            SnackBar(
+              content: Text(
+                result['message'] ?? 'Checkout gagal',
+              ),
+            ),
+          );
+        }
+      },
+        
         style: ElevatedButton.styleFrom(
           backgroundColor: isDark ? Colors.white : Colors.black,
           minimumSize: const Size(double.infinity, 56),
