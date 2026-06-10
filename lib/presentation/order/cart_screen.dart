@@ -195,7 +195,7 @@ class _CartScreenState extends State<CartScreen> {
                       key: ValueKey(item['id']), // Menggunakan ID unik dari database
                       name: item['product']['name'],
                       price: "\$${item['product']['price']}",
-                      imagePath: "assets/images/${item['product']['thumbnail_url']}",
+                      imagePath: item['product']['thumbnail_url'],
                       quantity: item['quantity'],
                       onAdd: () async {
                         final success = await _cartService.updateQuantity(
@@ -252,6 +252,8 @@ class _CartScreenState extends State<CartScreen> {
                               'name': item['product']['name'],
                               'price': item['product']['price'],
                               'qty': item['quantity'],
+                              'discount_percentage':
+                                  item['product']['discount_percentage'] ?? 0,
                             };
                           }).toList(),
                         ),

@@ -18,11 +18,31 @@ class _CategoryPageState extends State<CategoryPage> {
   final categoryController = ScrollController();
 
   final brands = [
-    {"name": "Nike", "image": "assets/logo_brand/nike_logo.png"},
-    {"name": "Adidas", "image": "assets/logo_brand/adidas_logo.png"},
-    {"name": "Reebok", "image": "assets/logo_brand/reebok_logo.png"},
-    {"name": "Puma", "image": "assets/logo_brand/puma_logo.png"},
-    {"name": "Bata", "image": "assets/logo_brand/bata_logo.png"},
+    {
+      "id": 1,
+      "name": "Nike",
+      "image": "assets/logo_brand/nike_logo.png",
+    },
+    {
+      "id": 2,
+      "name": "Adidas",
+      "image": "assets/logo_brand/adidas_logo.png",
+    },
+    {
+      "id": 3,
+      "name": "Reebok",
+      "image": "assets/logo_brand/reebok_logo.png",
+    },
+    {
+      "id": 4,
+      "name": "Puma",
+      "image": "assets/logo_brand/puma_logo.png",
+    },
+    {
+      "id": 5,
+      "name": "Bata",
+      "image": "assets/logo_brand/bata_logo.png",
+    },
   ];
 
   final categories = ["All", "Child", "Man", "Woman", "Unisex"];
@@ -65,6 +85,16 @@ class _CategoryPageState extends State<CategoryPage> {
     Navigator.push(
       context,
       MaterialPageRoute(builder: (_) => const ProductPage()),
+    );
+  }
+    void openBrandProducts(int brandId) {
+    Navigator.push(
+      context,
+      MaterialPageRoute(
+        builder: (_) => ProductPage(
+          brandId: brandId,
+        ),
+      ),
     );
   }
 
@@ -216,9 +246,17 @@ class _CategoryPageState extends State<CategoryPage> {
           itemBuilder: (_, i) {
             final item = brands[i];
 
-            return Container(
-              margin: const EdgeInsets.only(right: 14),
-              child: Column(
+            return GestureDetector(
+              onTap: () {
+                print("Klik Brand ID: ${item["id"]}");
+
+                openBrandProducts(
+                  item["id"] as int,
+                );
+              },
+              child: Container(
+                margin: const EdgeInsets.only(right: 14),
+                child: Column(
                 children: [
                   Container(
                     width: 72,
@@ -233,17 +271,18 @@ class _CategoryPageState extends State<CategoryPage> {
                           : Colors.black12,
                     ),
                   ),
-                    child: Image.asset(item["image"]!),
+                    child: Image.asset(item["image"] as String),
                   ),
                   const SizedBox(height: 8),
                   Text(
-                    item["name"]!,
+                    item["name"] as String,
                     style: const TextStyle(
                       fontFamily: 'Jost',
                       fontWeight: FontWeight.w600,
                     ),
                   ),
                 ],
+              ),
               ),
             );
           },

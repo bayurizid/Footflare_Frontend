@@ -6,9 +6,15 @@ import 'widgets/product_action_sheet.dart';
 import '../product_detail/product_detail_page.dart';
 import '../order/cart_screen.dart';
 import '../main_screen.dart';
+import '../../data/services/product_service.dart';
 
 class ProductPage extends StatefulWidget {
-  const ProductPage({super.key});
+  final int? brandId;
+
+  const ProductPage({
+    super.key,
+    this.brandId,
+  });
 
   @override
   State<ProductPage> createState() => _ProductPageState();
@@ -21,6 +27,9 @@ class _ProductPageState extends State<ProductPage>
   int selectedGender = 0;
   int selectedSort = 0;
   bool isListView = false;
+
+  final ProductService _productService = ProductService();
+  late Future<List<dynamic>> _futureProducts;
 
   // State Filter Multi-select
   List<String> selectedBrands = [];
@@ -45,6 +54,7 @@ class _ProductPageState extends State<ProductPage>
   // --- DATA PRODUK LENGKAP ---
   final List<Map<String, dynamic>> items = [
     {
+      "id": 1,
       "name": "Swift Glide Sprinter Soles",
       "price": "\$199",
       "image": "assets/product/pic1.png",
@@ -53,6 +63,7 @@ class _ProductPageState extends State<ProductPage>
       "fav": false,
     },
     {
+      "id": 2,
       "name": "Echo Vibe Urban Runners",
       "price": "\$149",
       "image": "assets/product/pic2.png",
@@ -61,6 +72,7 @@ class _ProductPageState extends State<ProductPage>
       "fav": false,
     },
     {
+      "id": 3,
       "name": "Zen Dash Active Flex Shoes",
       "price": "\$299",
       "image": "assets/product/pic3.png",
@@ -69,6 +81,7 @@ class _ProductPageState extends State<ProductPage>
       "fav": true,
     },
     {
+      "id": 4,
       "name": "Nova Stride Street Stompers",
       "price": "\$99",
       "image": "assets/product/pic4.png",
@@ -77,6 +90,7 @@ class _ProductPageState extends State<ProductPage>
       "fav": false,
     },
     {
+      "id": 5,
       "name": "Evo Quip Evo Quick Strides",
       "price": "\$199",
       "image": "assets/product/pic5.png",
@@ -85,6 +99,7 @@ class _ProductPageState extends State<ProductPage>
       "fav": false,
     },
     {
+      "id": 6,
       "name": "Echo Vibe Urban Runners",
       "price": "\$84",
       "image": "assets/product/pic6.png",
@@ -97,13 +112,26 @@ class _ProductPageState extends State<ProductPage>
   @override
   void initState() {
     super.initState();
+
+    _futureProducts = _productService.fetchProducts(
+      brandId: widget.brandId,
+    );
+
     _animationController = AnimationController(
       vsync: this,
       duration: const Duration(milliseconds: 300),
     );
-    _slideAnimation = Tween<double>(begin: 0, end: 1).animate(
-      CurvedAnimation(parent: _animationController, curve: Curves.easeOutCubic),
+
+    _slideAnimation = Tween<double>(
+      begin: 0,
+      end: 1,
+    ).animate(
+      CurvedAnimation(
+        parent: _animationController,
+        curve: Curves.easeOutCubic,
+      ),
     );
+
     _fadeAnimation = Tween<double>(
       begin: 0,
       end: 0.5,
@@ -882,218 +910,201 @@ Widget _cartIcon(bool isDark) =>
       ),
     );
 
-  Widget _buildProductGrid(double width,bool isDark) => Expanded(
-    child: GridView.builder(
-      itemCount: items.length,
-      gridDelegate: SliverGridDelegateWithFixedCrossAxisCount(
-        crossAxisCount: 2,
-        crossAxisSpacing: 12,
-        mainAxisSpacing: 14,
-        childAspectRatio: width < 380 ? 0.61 : 0.64,
+  Widget _buildProductGrid(double width, bool isDark) {
+    return Expanded(
+      child: FutureBuilder<List<dynamic>>(
+        future: _futureProducts,
+        builder: (context, snapshot) {
+          if (snapshot.connectionState ==
+              ConnectionState.waiting) {
+            return const Center(
+              child: CircularProgressIndicator(),
+            );
+          }
+
+          if (snapshot.hasError) {
+            return Center(
+              child: Text(
+                snapshot.error.toString(),
+              ),
+            );
+          }
+
+          final products = snapshot.data ?? [];
+          
+          print("Brand ID: ${widget.brandId}");
+          print("Jumlah Produk: ${products.length}");
+          print(products);
+          
+          if (products.isEmpty) {
+            return const Center(
+              child: Text("Produk tidak ditemukan"),
+            );
+          }
+
+          return GridView.builder(
+            itemCount: products.length,
+            gridDelegate:
+                SliverGridDelegateWithFixedCrossAxisCount(
+              crossAxisCount: 2,
+              crossAxisSpacing: 12,
+              mainAxisSpacing: 14,
+              childAspectRatio:
+                  width < 380 ? 0.61 : 0.64,
+            ),
+            itemBuilder: (context, index) {
+              final item = products[index];
+
+              return _ProductItemCard(
+                item: {
+                  "id": item["id"],
+                  "name": item["name"],
+                  "price": "\$${item["price"]}",
+                  "image": item["thumbnail_url"],
+                  "sale": item["discount_percentage"] > 0
+                      ? "${item["discount_percentage"]}% OFF"
+                      : "",
+                  "black": item["discount_percentage"] == 30,
+                  "fav": false,
+                },
+                onFavToggle: () {},
+              );
+            },
+          );
+        },
       ),
-      itemBuilder: (context, index) => _ProductItemCard(
-        item: items[index],
-        onFavToggle: () =>
-            setState(() => items[index]["fav"] = !items[index]["fav"]),
-      ),
-    ),
-  );
+    );
+  }
 
-  Widget _buildProductList(bool isDark) => Expanded(
-    child: ListView.builder(
-      itemCount: items.length,
-      itemBuilder: (context, index) {
-        final i = items[index];
+  Widget _buildProductList(bool isDark) {
+    return Expanded(
+      child: FutureBuilder<List<dynamic>>(
+        future: _futureProducts,
+        builder: (context, snapshot) {
 
-        return StatefulBuilder(
-          builder: (context, setLocal) {
-            bool animate = false;
+          if (snapshot.connectionState ==
+              ConnectionState.waiting) {
+            return const Center(
+              child: CircularProgressIndicator(),
+            );
+          }
 
-            return GestureDetector(
-              onTap: () {
-                Navigator.push(
-                  context,
-                  MaterialPageRoute(
-                    builder: (_) => ProductDetailPage(product: i),
-                  ),
-                );
-              },
-              child: Container(
-                margin: const EdgeInsets.only(bottom: 14),
+          if (snapshot.hasError) {
+            return Center(
+              child: Text(
+                snapshot.error.toString(),
+              ),
+            );
+          }
+
+          final products = snapshot.data ?? [];
+
+          if (products.isEmpty) {
+            return const Center(
+              child: Text(
+                "Produk tidak ditemukan",
+              ),
+            );
+          }
+
+          return ListView.builder(
+            itemCount: products.length,
+            itemBuilder: (context, index) {
+
+              final i = products[index];
+
+              return Container(
+                margin: const EdgeInsets.only(
+                  bottom: 14,
+                ),
                 padding: const EdgeInsets.all(10),
                 decoration: BoxDecoration(
                   color: Colors.white,
-                  borderRadius: BorderRadius.circular(14),
-                  border: Border.all(color: Colors.black12),
+                  borderRadius:
+                      BorderRadius.circular(14),
+                  border: Border.all(
+                    color: Colors.black12,
+                  ),
                 ),
                 child: Row(
                   children: [
-                    // ======================
-                    // IMAGE + LOVE
-                    // ======================
-                    Stack(
-                      children: [
-                        Container(
-                          width: 125,
-                          height: 125,
-                          decoration: BoxDecoration(
-                            color: const Color(0xFFF6F6F6),
-                            borderRadius: BorderRadius.circular(12),
-                          ),
-                          child: OverflowBox(
-                            maxWidth: 180,
-                            maxHeight: 180,
-                            child: Transform.scale(
-                              scale: 0.8,
-                              child: Image.asset(
-                                i["image"],
-                                fit: BoxFit.contain,
-                              ),
-                            ),
-                          ),
+
+                    Container(
+                      width: 125,
+                      height: 125,
+                      decoration: BoxDecoration(
+                        color: const Color(
+                          0xFFF6F6F6,
                         ),
-
-                        Positioned(
-                          top: 8,
-                          left: 8,
-                          child: GestureDetector(
-                            onTap: () {
-                              setLocal(() {
-                                animate = true;
-                              });
-
-                              setState(() {
-                                items[index]["fav"] = !items[index]["fav"];
-                              });
-
-                              Future.delayed(
-                                const Duration(milliseconds: 180),
-                                () {
-                                  if (mounted) {
-                                    setLocal(() {
-                                      animate = false;
-                                    });
-                                  }
-                                },
-                              );
-                            },
-                            child: TweenAnimationBuilder<double>(
-                              tween: Tween(begin: 1, end: i["fav"] ? 1.35 : 1),
-                              duration: const Duration(milliseconds: 220),
-                              curve: Curves.easeOutBack,
-                              builder: (context, value, child) {
-                                return Transform.scale(
-                                  scale: value,
-                                  child: child,
-                                );
-                              },
-                              child: Icon(
-                                i["fav"]
-                                    ? Icons.favorite
-                                    : Icons.favorite_border,
-                                color: i["fav"]
-                                    ? Colors.red
-                                    : Colors.grey.shade400,
-                                size: 22,
-                              ),
-                            ),
-                          ),
-                        ),
-                      ],
+                        borderRadius:
+                            BorderRadius.circular(12),
+                      ),
+                      child: Image.asset(
+                        i["thumbnail_url"],
+                        fit: BoxFit.contain,
+                      ),
                     ),
 
                     const SizedBox(width: 12),
 
-                    // ======================
-                    // INFO
-                    // ======================
                     Expanded(
-                      child: Padding(
-                        padding: const EdgeInsets.symmetric(
-                          vertical: 6,
-                          horizontal: 8,
-                        ),
-                        child: Column(
-                          crossAxisAlignment:
-                              CrossAxisAlignment.start,
-                          mainAxisAlignment:
-                              MainAxisAlignment.center,
-                          children: [
-                            Text(
-                              i["name"],
-                              maxLines: 2,
-                              overflow:
-                                  TextOverflow.ellipsis,
-                              style: TextStyle(
-                                fontFamily: 'Jost',
-                                fontSize: 16,
-                                fontWeight:
-                                    FontWeight.w700,
-                                color: Colors.black,
-                              ),
+                      child: Column(
+                        crossAxisAlignment:
+                            CrossAxisAlignment.start,
+                        children: [
+
+                          Text(
+                            i["name"],
+                            style: const TextStyle(
+                              fontSize: 16,
+                              fontWeight:
+                                  FontWeight.w700,
                             ),
+                          ),
 
-                            const SizedBox(height: 8),
+                          const SizedBox(height: 8),
 
-                            Text(
-                              i["price"],
-                              style: const TextStyle(
-                                fontFamily: 'Jost',
-                                fontSize: 28,
-                                fontWeight:
-                                    FontWeight.w700,
-                                color: Colors.black,
-                              ),
+                          Text(
+                            "\$${i["price"]}",
+                            style: const TextStyle(
+                              fontSize: 28,
+                              fontWeight:
+                                  FontWeight.w700,
                             ),
+                          ),
 
-                            const SizedBox(height: 4),
+                          const SizedBox(height: 4),
 
-                            const Text(
-                              "FREE Delivery",
-                              style: TextStyle(
-                                color: Colors.green,
-                                fontWeight:
-                                    FontWeight.w600,
-                              ),
+                          const Text(
+                            "FREE Delivery",
+                            style: TextStyle(
+                              color: Colors.green,
                             ),
-
-                            const SizedBox(height: 2),
-
-                            Text(
-                              i["sale"] == ""
-                                  ? "40% OFF"
-                                  : i["sale"],
-                              style: const TextStyle(
-                                color: Colors.red,
-                                fontWeight:
-                                    FontWeight.w700,
-                              ),
+                          ),
+                          
+                          if ((i["discount_percentage"] ?? 0) > 0) ...[
+                          const SizedBox(height: 4),
+                          Text(
+                            "${i["discount_percentage"]}% OFF",
+                            style: const TextStyle(
+                              color: Colors.red,
+                              fontWeight:
+                                  FontWeight.w700,
                             ),
+                          ),
                           ],
-                        ),
+                        ],
                       ),
-                    ),
-
-                    const SizedBox(width: 8),
-
-                    Container(
-                      width: 38,
-                      height: 38,
-                      decoration: BoxDecoration(
-                        color: const Color(0xFFF6F6F6),
-                        borderRadius: BorderRadius.circular(10),
-                      ),
-                      child: const Icon(Icons.arrow_forward_ios, size: 16),
                     ),
                   ],
                 ),
-              ),
-            );
-          },
-        );
-      },
-    ),
-  );
+              );
+            },
+          );
+        },
+      ),
+    );
+  }
 
   Widget _buildTabs(bool isDark) => SizedBox(
     height: 38,
@@ -1180,7 +1191,16 @@ class _ProductItemCardState extends State<_ProductItemCard>
                   ),
                   child: Padding(
                     padding: const EdgeInsets.all(6),
-                    child: Image.asset(i["image"], fit: BoxFit.contain),
+                    child: Image.asset(
+                      i["image"].toString(),
+                      fit: BoxFit.contain,
+                      errorBuilder: (context, error, stackTrace) {
+                        return const Icon(
+                          Icons.image_not_supported,
+                          size: 50,
+                        );
+                      },
+                    ),
                   ),
                 ),
                 Positioned(

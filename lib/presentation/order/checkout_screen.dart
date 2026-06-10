@@ -22,15 +22,34 @@ class CheckoutScreen extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    print("CHECKOUT ITEMS = $items");
+
     final isDark = Theme.of(context).brightness == Brightness.dark;
 
     double subtotal = items.fold(
       0.0,
       (sum, item) => sum + (item['price'] * item['qty']),
     );
-    double discount = 100.0;
+
+    double discount = items.fold(
+      0.0,
+      (sum, item) {
+        final price = (item['price'] as num).toDouble();
+        final qty = item['qty'] as int;
+        final discountPercentage =
+            (item['discount_percentage'] as num?)?.toDouble() ?? 0;
+
+        return sum +
+            ((price * qty) * discountPercentage / 100);
+      },
+    );
+
     double totalOrder = subtotal - discount;
 
+    print("SUBTOTAL = $subtotal");
+    print("DISCOUNT = $discount");
+    print("TOTAL = $totalOrder");
+    
     return Scaffold(
       backgroundColor: isDark ? const Color(0xFF1E1F28) : Colors.white,
 

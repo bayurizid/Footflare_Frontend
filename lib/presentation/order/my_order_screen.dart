@@ -206,10 +206,36 @@ class _OrderListState extends State<OrderList> {
         }
 
         final orders = snapshot.data!;
+        final filteredOrders = orders.where((order) {
+          final status = (order['status'] ?? '').toString();
+
+          if (widget.isOngoing) {
+            return status == 'Placed' ||
+                  status == 'Processing' ||
+                  status == 'Shipped';
+          } else {
+            return status == 'Completed' ||
+                  status == 'Delivered';
+          }
+        }).toList();
+
+        if (filteredOrders.isEmpty) {
+          return Center(
+            child: Text(
+              widget.isOngoing
+                  ? 'Tidak ada pesanan yang sedang berjalan'
+                  : 'Tidak ada pesanan yang selesai',
+              style: const TextStyle(
+                fontFamily: 'Jost',
+                fontSize: 16,
+              ),
+            ),
+          );
+        }
 
         return ListView.separated(
           padding: const EdgeInsets.all(16),
-          itemCount: orders.length,
+          itemCount: filteredOrders.length,
           separatorBuilder: (context, index) => Divider(
             height: 40,
             thickness: 2,
@@ -218,7 +244,7 @@ class _OrderListState extends State<OrderList> {
                 : const Color.fromARGB(255, 223, 223, 223),
           ),
           itemBuilder: (context, index) {
-            final item = orders[index];
+            final item = filteredOrders[index];
 
             return Row(
               crossAxisAlignment: CrossAxisAlignment.start,
@@ -232,10 +258,19 @@ class _OrderListState extends State<OrderList> {
                         : const Color(0xFFF3F3F3),
                     borderRadius: BorderRadius.circular(12),
                   ),
-                  child: const Icon(
-                    Icons.shopping_bag,
-                    size: 40,
-                    color: Colors.grey,
+                  child: ClipRRect(
+                    borderRadius: BorderRadius.circular(12),
+                    child: Image.asset(
+                      item['thumbnail_url'],
+                      fit: BoxFit.cover,
+                      errorBuilder: (context, error, stackTrace) {
+                        return const Icon(
+                          Icons.broken_image,
+                          color: Colors.grey,
+                          size: 40,
+                        );
+                      },
+                    ),
                   ),
                 ),
 
@@ -299,55 +334,69 @@ class _OrderListState extends State<OrderList> {
                         ),
                       ),
 
-                      Text(
-                        item['status'] ?? '',
-                        style: const TextStyle(
-                          color: Colors.orange,
-                          fontSize: 12,
-                          fontWeight: FontWeight.w600,
-                        ),
-                      ),
+                      const SizedBox(height: 10),
 
-                      const SizedBox(height: 8),
-
-                      Align(
-                        alignment: Alignment.centerRight,
-                        child: ElevatedButton(
-                          onPressed: () {
-                            if (widget.isOngoing) {
-                              Navigator.push(
-                                context,
-                                MaterialPageRoute(
-                                  builder: (context) =>
-                                      TrackOrderScreen(item: item),
-                                ),
-                              );
-                            } else {
-                              Navigator.push(
-                                context,
-                                MaterialPageRoute(
-                                  builder: (context) =>
-                                      WriteReviewScreen(item: item),
-                                ),
-                              );
-                            }
-                          },
-                          style: ElevatedButton.styleFrom(
-                            backgroundColor: isDark
-                                ? const Color(0xFF2A2D3A)
-                                : const Color(0xFFF3F3F3),
-                            foregroundColor: isDark
-                                ? Colors.white
-                                : Colors.black,
-                            elevation: 0,
-                            shape: RoundedRectangleBorder(
-                              borderRadius: BorderRadius.circular(8),
+                      Row(
+                        children: [
+                          Container(
+                            padding: const EdgeInsets.symmetric(
+                              horizontal: 10,
+                              vertical: 5,
+                            ),
+                            decoration: BoxDecoration(
+                              color: Colors.orange.withOpacity(0.1),
+                              borderRadius: BorderRadius.circular(6),
+                            ),
+                            child: Text(
+                              item['status'] ?? '',
+                              style: const TextStyle(
+                                color: Colors.orange,
+                                fontSize: 12,
+                                fontWeight: FontWeight.w600,
+                              ),
                             ),
                           ),
-                          child: Text(
-                            widget.isOngoing ? "Track Order" : "Write Review",
+
+                          const Spacer(),
+
+                          SizedBox(
+                            height: 36,
+                            child: ElevatedButton(
+                              onPressed: () {
+                                if (widget.isOngoing) {
+                                  Navigator.push(
+                                    context,
+                                    MaterialPageRoute(
+                                      builder: (context) =>
+                                          TrackOrderScreen(item: item),
+                                    ),
+                                  );
+                                } else {
+                                  Navigator.push(
+                                    context,
+                                    MaterialPageRoute(
+                                      builder: (context) =>
+                                          WriteReviewScreen(item: item),
+                                    ),
+                                  );
+                                }
+                              },
+                              style: ElevatedButton.styleFrom(
+                                backgroundColor: const Color.fromARGB(255, 243, 243, 243),
+                                foregroundColor: Colors.black,
+                                elevation: 0,
+                                shape: RoundedRectangleBorder(
+                                  borderRadius: BorderRadius.circular(8),
+                                ),
+                              ),
+                              child: Text(
+                                widget.isOngoing
+                                    ? "Track Order"
+                                    : "Write Review",
+                              ),
+                            ),
                           ),
-                        ),
+                        ],
                       ),
                     ],
                   ),

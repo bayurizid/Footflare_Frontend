@@ -228,6 +228,9 @@ class _ProductDetailPageState extends State<ProductDetailPage> {
                   // ADD TO CART
                   GestureDetector(
                     onTap: () async {
+                      print("PRODUCT DATA = ${widget.product}");
+                      print("PRODUCT ID = ${widget.product['id']}");
+                      
                     final result = await CartService().addToCart(
                       productId: widget.product['id'],
                       size: _sizes[_selectedSizeIndex],
