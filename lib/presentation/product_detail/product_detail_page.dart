@@ -2,6 +2,8 @@ import 'package:flutter/material.dart';
 import '../order/cart_screen.dart';
 import '../main_screen.dart'; // PASTIKAN IMPORT INI ADA
 import 'package:footflare/data/services/cart_service.dart';
+import 'package:footflare/data/services/wishlist_service.dart';
+
 
 class ProductDetailPage extends StatefulWidget {
   final Map<String, dynamic> product;
@@ -13,6 +15,7 @@ class ProductDetailPage extends StatefulWidget {
 }
 
 class _ProductDetailPageState extends State<ProductDetailPage> {
+  final WishlistService _wishlistService = WishlistService();
   int _selectedColorIndex = 0;
   int _selectedSizeIndex = 0;
   int _selectedThumbnailIndex = 0;
@@ -196,11 +199,51 @@ class _ProductDetailPageState extends State<ProductDetailPage> {
                 children: [
                   // LOVE BUTTON
                   GestureDetector(
-                    onTap: () {
-                      setState(() {
-                        isFavorite = !isFavorite;
-                      });
-                    },
+                    onTap: () async {
+
+                      final productId = widget.product['id'];
+
+                      if (!isFavorite) {
+
+                        final result =
+                            await _wishlistService.addWishlist(productId);
+
+                        if (result['success'] == true) {
+
+                          setState(() {
+                            isFavorite = true;
+                          });
+
+                          ScaffoldMessenger.of(context).showSnackBar(
+                            const SnackBar(
+                              content: Text(
+                                'Produk ditambahkan ke Wishlist',
+                              ),
+                            ),
+                          );
+                        }
+
+                      } else {
+
+                        final result =
+                            await _wishlistService.removeWishlist(productId);
+
+                        if (result['success'] == true) {
+
+                          setState(() {
+                            isFavorite = false;
+                          });
+
+                          ScaffoldMessenger.of(context).showSnackBar(
+                            const SnackBar(
+                              content: Text(
+                                'Produk dihapus dari Wishlist',
+                              ),
+                            ),
+                          );
+                        }
+                      }
+                    },                    
                     child: AnimatedScale(
                       duration: const Duration(milliseconds: 180),
                       scale: isFavorite ? 1.08 : 1,
