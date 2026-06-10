@@ -1,6 +1,10 @@
 import 'dart:io';
+import 'package:flutter/foundation.dart'; // Untuk mendeteksi kIsWeb
 import 'package:flutter/material.dart';
 import 'package:image_picker/image_picker.dart';
+
+// --- Import Controller ---
+import 'package:footflare/presentation/auth/auth_controller.dart'; // Sesuaikan dengan jalur file AuthController Anda
 
 // --- Import Halaman Tujuan ---
 import 'package:footflare/presentation/main_screen.dart';
@@ -26,11 +30,31 @@ class FootFlareProfile extends StatefulWidget {
 }
 
 class _FootFlareProfileState extends State<FootFlareProfile> {
+  final AuthController _authController = AuthController();
   String selectedLanguage = "Select Language";
+  
+  String userName = "User";
+  String? avatarUrl;
+
+  @override
+  void initState() {
+    super.initState();
+    _loadUserData();
+  }
+
+  // Fungsi untuk memuat data user dari penyimpanan lokal SharedPreferences
+  Future<void> _loadUserData() async {
+    final localData = await _authController.getUserLocal();
+    if (localData != null) {
+      setState(() {
+        userName = localData['name'] ?? "User";
+        avatarUrl = localData['avatar']; // Menangkap payload url avatar dari backend jika ada
+      });
+    }
+  }
 
   @override
   Widget build(BuildContext context) {
-    // Deteksi Mode Gelap
     final isDark = Theme.of(context).brightness == Brightness.dark;
     final textColor = isDark ? Colors.white : Colors.black;
     final scaffoldBg = Theme.of(context).scaffoldBackgroundColor;
@@ -45,7 +69,6 @@ class _FootFlareProfileState extends State<FootFlareProfile> {
           padding: const EdgeInsets.only(left: 15, top: 8, bottom: 8),
           child: GestureDetector(
             onTap: () {
-              // PERBAIKAN: Langsung arahkan ke MainScreen dan hapus stack navigasi
               Navigator.pushAndRemoveUntil(
                 context,
                 MaterialPageRoute(builder: (context) => const MainScreen()),
@@ -90,9 +113,12 @@ class _FootFlareProfileState extends State<FootFlareProfile> {
             const SizedBox(height: 20),
             Row(
               children: [
-                const CircleAvatar(
+                CircleAvatar(
                   radius: 30,
-                  backgroundImage: AssetImage('assets/images/wajahAmel.png'),
+                  backgroundColor: Colors.grey.shade300,
+                  backgroundImage: avatarUrl != null && avatarUrl!.isNotEmpty
+                      ? NetworkImage(avatarUrl!)
+                      : const AssetImage('assets/images/wajahAmel.png') as ImageProvider,
                 ),
                 const SizedBox(width: 15),
                 Text.rich(
@@ -104,9 +130,9 @@ class _FootFlareProfileState extends State<FootFlareProfile> {
                     ),
                     children: [
                       const TextSpan(text: "Hello, "),
-                      const TextSpan(
-                        text: "Amelia",
-                        style: TextStyle(fontWeight: FontWeight.bold),
+                      TextSpan(
+                        text: userName,
+                        style: const TextStyle(fontWeight: FontWeight.bold),
                       ),
                     ],
                   ),
@@ -262,11 +288,7 @@ class _FootFlareProfileState extends State<FootFlareProfile> {
     );
   }
 
-  Widget _buildSquareButton(
-    BuildContext context,
-    IconData icon, {
-    double size = 20,
-  }) {
+  Widget _buildSquareButton(BuildContext context, IconData icon, {double size = 20}) {
     final isDark = Theme.of(context).brightness == Brightness.dark;
     return Container(
       decoration: BoxDecoration(
@@ -282,11 +304,7 @@ class _FootFlareProfileState extends State<FootFlareProfile> {
     );
   }
 
-  Widget _buildUpperButton(
-    BuildContext context,
-    String label, {
-    VoidCallback? onTap,
-  }) {
+  Widget _buildUpperButton(BuildContext context, String label, {VoidCallback? onTap}) {
     final isDark = Theme.of(context).brightness == Brightness.dark;
     return InkWell(
       onTap: onTap,
@@ -336,14 +354,16 @@ class _FootFlareProfileState extends State<FootFlareProfile> {
       ),
       trailing: Icon(Icons.arrow_forward_ios, size: 14, color: textColor),
       onTap: onTap ??
-          () {
+          () async {
             if (isEditProfile) {
-              Navigator.push(
+              // Menunggu halaman edit ditutup, lalu refresh data komponen lokal utama
+              await Navigator.push(
                 context,
                 MaterialPageRoute(
                   builder: (context) => const EditProfilePage(),
                 ),
               );
+              _loadUserData();
             } else if (isLanguage) {
               LanguageModal.show(
                 context,
@@ -367,7 +387,7 @@ class _FootFlareProfileState extends State<FootFlareProfile> {
   }
 }
 
-// --- Halaman Edit Profile ---
+// ==================== HALAMAN EDIT PROFILE ====================
 class EditProfilePage extends StatefulWidget {
   const EditProfilePage({super.key});
 
@@ -376,14 +396,89 @@ class EditProfilePage extends StatefulWidget {
 }
 
 class _EditProfilePageState extends State<EditProfilePage> {
-  File? _imageFile;
+  final AuthController _authController = AuthController();
+  
+  // Controller Form Input Teks
+  final TextEditingController _nameController = TextEditingController();
+  final TextEditingController _emailController = TextEditingController();
+  final TextEditingController _phoneController = TextEditingController();
+  final TextEditingController _locationController = TextEditingController();
+
+  XFile? _pickedFile; // Mendukung platform independen (Web & Mobile)
+  bool _isLoading = false;
+  String? _currentAvatarUrl;
   final ImagePicker _picker = ImagePicker();
 
+  @override
+  void initState() {
+    super.initState();
+    _fillCurrentProfileData();
+  }
+
+  @override
+  void dispose() {
+    _nameController.dispose();
+    _emailController.dispose();
+    _phoneController.dispose();
+    _locationController.dispose();
+    super.dispose();
+  }
+
+  // Isi form berdasarkan data lokal session saat ini
+  Future<void> _fillCurrentProfileData() async {
+    final user = await _authController.getUserLocal();
+    if (user != null) {
+      setState(() {
+        _nameController.text = user['name'] ?? '';
+        _emailController.text = user['email'] ?? '';
+        _phoneController.text = user['phone'] ?? '';
+        _locationController.text = user['location'] ?? '';
+        _currentAvatarUrl = user['avatar'];
+      });
+    }
+  }
+
+  // Pilih gambar dari galeri perangkat
   Future<void> _pickImage() async {
-    final XFile? pickedFile = await _picker.pickImage(
+    final XFile? selected = await _picker.pickImage(
       source: ImageSource.gallery,
     );
-    if (pickedFile != null) setState(() => _imageFile = File(pickedFile.path));
+    if (selected != null) {
+      setState(() => _pickedFile = selected);
+    }
+  }
+
+  // Kirim pembaharuan profil ke backend server Laravel
+  Future<void> _updateProfileProcess() async {
+    if (_nameController.text.isEmpty || _emailController.text.isEmpty) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('Nama dan Email wajib diisi!')),
+      );
+      return;
+    }
+
+    setState(() => _isLoading = true);
+
+    final response = await _authController.updateProfile(
+      name: _nameController.text.trim(),
+      email: _emailController.text.trim(),
+      phone: _phoneController.text.trim(),
+      location: _locationController.text.trim(),
+      pickedFile: _pickedFile,
+    );
+
+    setState(() => _isLoading = false);
+
+    if (response['success'] == true) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text(response['message'] ?? 'Profil berhasil diperbarui')),
+      );
+      Navigator.pop(context); // Kembali ke halaman utama profil setelah sukses
+    } else {
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text(response['message'] ?? 'Terjadi kesalahan sistem')),
+      );
+    }
   }
 
   @override
@@ -435,9 +530,13 @@ class _EditProfilePageState extends State<EditProfilePage> {
                         CircleAvatar(
                           radius: 70,
                           backgroundColor: isDark ? Colors.grey.shade800 : Colors.grey.shade200,
-                          backgroundImage: _imageFile != null
-                              ? FileImage(_imageFile!)
-                              : const AssetImage('assets/images/wajahAmel.png') as ImageProvider,
+                          backgroundImage: _pickedFile != null
+                              ? (kIsWeb 
+                                  ? NetworkImage(_pickedFile!.path) 
+                                  : FileImage(File(_pickedFile!.path)) as ImageProvider)
+                              : (_currentAvatarUrl != null && _currentAvatarUrl!.isNotEmpty
+                                  ? NetworkImage(_currentAvatarUrl!)
+                                  : const AssetImage('assets/images/wajahAmel.png') as ImageProvider),
                         ),
                         GestureDetector(
                           onTap: _pickImage,
@@ -455,13 +554,13 @@ class _EditProfilePageState extends State<EditProfilePage> {
                     ),
                   ),
                   const SizedBox(height: 40),
-                  _buildOutlineField(context, Icons.person_outline, "Full Name", "Amelia"),
+                  _buildOutlineField(context, Icons.person_outline, "Full Name", _nameController),
                   const SizedBox(height: 15),
-                  _buildOutlineField(context, Icons.mail_outline, "Email", ""),
+                  _buildOutlineField(context, Icons.mail_outline, "Email", _emailController),
                   const SizedBox(height: 15),
-                  _buildOutlineField(context, Icons.phone_outlined, "Phone Number", ""),
+                  _buildOutlineField(context, Icons.phone_outlined, "Phone Number", _phoneController),
                   const SizedBox(height: 15),
-                  _buildOutlineField(context, Icons.location_on_outlined, "Location", ""),
+                  _buildOutlineField(context, Icons.location_on_outlined, "Location", _locationController),
                 ],
               ),
             ),
@@ -472,19 +571,21 @@ class _EditProfilePageState extends State<EditProfilePage> {
               width: double.infinity,
               height: 55,
               child: ElevatedButton(
-                onPressed: () => Navigator.pop(context),
+                onPressed: _isLoading ? null : _updateProfileProcess,
                 style: ElevatedButton.styleFrom(
                   backgroundColor: isDark ? Colors.white : Colors.black,
                   shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
                 ),
-                child: Text(
-                  "Update Profile",
-                  style: TextStyle(
-                    color: isDark ? Colors.black : Colors.white,
-                    fontWeight: FontWeight.bold,
-                    fontFamily: 'Jost',
-                  ),
-                ),
+                child: _isLoading
+                    ? CircularProgressIndicator(color: isDark ? Colors.black : Colors.white)
+                    : Text(
+                        "Update Profile",
+                        style: TextStyle(
+                          color: isDark ? Colors.black : Colors.white,
+                          fontWeight: FontWeight.bold,
+                          fontFamily: 'Jost',
+                        ),
+                      ),
               ),
             ),
           ),
@@ -493,7 +594,7 @@ class _EditProfilePageState extends State<EditProfilePage> {
     );
   }
 
-  Widget _buildOutlineField(BuildContext context, IconData icon, String label, String initialValue) {
+  Widget _buildOutlineField(BuildContext context, IconData icon, String label, TextEditingController controller) {
     final isDark = Theme.of(context).brightness == Brightness.dark;
     final textColor = isDark ? Colors.white : Colors.black;
 
@@ -515,7 +616,7 @@ class _EditProfilePageState extends State<EditProfilePage> {
               child: Padding(
                 padding: const EdgeInsets.symmetric(horizontal: 15, vertical: 5),
                 child: TextFormField(
-                  initialValue: initialValue,
+                  controller: controller,
                   style: TextStyle(fontFamily: 'Jost', fontWeight: FontWeight.w600, color: textColor),
                   decoration: InputDecoration(
                     labelText: label,
